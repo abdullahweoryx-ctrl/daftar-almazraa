@@ -213,7 +213,7 @@ textarea{min-height:80px}
 .brand{text-align:center;margin-bottom:14px}.brand h1{font-size:32px;margin:8px 0 4px}.brand p{margin:0;color:var(--mute);font-size:14px}
 .tagmark{display:inline-block;width:46px;height:56px;background:var(--tag);border-radius:10px 10px 24px 24px;position:relative;border:2px solid color-mix(in srgb,var(--tagInk) 30%,transparent)}
 .tagmark::before{content:"";position:absolute;top:8px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--hd)}
-.authform{display:flex;flex-direction:column;gap:12px}.authform .btn.pri{min-height:50px;font-size:17px}
+.authform{display:flex;flex-direction:column;gap:12px}.authform .btn.pri{min-height:50px;font-size:17px;background:var(--hd);border-color:var(--hd);color:#fff}
 .linkbtn{background:none;border:0;color:var(--blue);font-weight:600;cursor:pointer;min-height:40px}
 body.noscroll{overflow:hidden}
 .thread{display:flex;flex-direction:column;gap:10px;margin-bottom:14px;max-height:55vh;overflow-y:auto}
@@ -298,7 +298,7 @@ const photoBtns=(attr,lbl)=>`<label class="btn sm filebtn">${lbl||'صوّر'}<in
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result));f.readAsDataURL(b)});
 /* ---------- السحابة: الحسابات والمزامنة ---------- */
 const FBCFG={apiKey:"AIzaSyAyGgLjMIw_CX9ofbOR6Hl8gFRnRpTTDcw",authDomain:"daftar-almazraa.firebaseapp.com",projectId:"daftar-almazraa",storageBucket:"daftar-almazraa.firebasestorage.app",messagingSenderId:"20772749435",appId:"1:20772749435:web:1728b25d664c251244a2de"};
-const ADMIN_PHONE='__ADMIN_PHONE__';
+const ADMIN_PHONE='01117541742';
 const EMAIL_DOMAIN='daftar-almazraa.app';
 const APPV=NA&&NA.version?NA.version():'web';
 let fbApp=null,fbAuth=null,fdb=null,ME=null,APPCFG={},authReadyRes,FARM=null;
