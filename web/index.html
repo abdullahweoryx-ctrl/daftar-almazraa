@@ -158,6 +158,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
 .fb .ttl{display:flex;align-items:center;gap:10px}.fb .ttl img{width:44px;height:44px;flex:none}.fb .ttl>div{flex:1;min-width:0}
 .ptbl td,.ptbl th{text-align:center}.ptbl td:first-child,.ptbl th:first-child{text-align:start}
 .ptbl .cur{background:color-mix(in srgb,var(--soil) 10%,transparent)}
+.pay{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:10px 12px;margin:8px 0}.pay svg{flex:none}
 .usage{display:grid;grid-template-columns:8em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:6px 0}.usage .track{background:var(--card);border-radius:99px;height:10px;overflow:hidden}.usage .track i{display:block;height:100%;background:var(--soil);border-radius:99px}
 input,select,textarea{border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;font-size:16px;min-height:44px;width:100%}
 textarea{min-height:80px}
@@ -545,7 +546,7 @@ function vStore(){
  ${ORDERS.length?`<div class="panel"><div class="ph"><h2>طلباتي</h2></div><ul class="tl">${ORDERS.map(o=>`<li><span class="d">${fmt(ymd(new Date(o.createdAt||Date.now())))}</span><span>${(o.items||[]).map(i=>esc(i.qty+' '+i.name)).join('، ')} — <b>${money(o.total)}</b> <span class="badge ${(OST[o.status]||['',''])[1]}">${(OST[o.status]||[o.status])[0]}</span></span><span class="acts">${o.status==='new'?`<button class="btn sm dng" data-cancelorder="${esc(o.id)}">إلغاء</button>`:''}</span></li>`).join('')}</ul></div>`:''}`}
 function checkout(){const items=Object.entries(CART).filter(([,q])=>q>0).map(([id,q])=>{const p=PRODUCTS.find(p=>p.id===id);return p?{pid:id,name:p.name,unit:p.unit||'',price:+p.price||0,qty:q}:null}).filter(Boolean);if(!items.length)return;
  const sub=items.reduce((s,i)=>s+i.qty*i.price,0),dsc=planLim(effPlan()).disc,tot=Math.round(sub*(100-dsc))/100;
- openD('تأكيد الطلب',`<div class="form">${F('الاسم',`<input id="oN" value="${esc(ME.name||'')}">`)}${F('رقم الموبايل',`<input id="oP" type="tel" dir="ltr" value="${esc(ME.phone||'')}">`)}${F('العنوان / المحافظة والقرية *',`<textarea id="oA" rows="2">${esc(localStorage.getItem('daftar-addr')||'')}</textarea>`,1)}${F('ملاحظات',`<input id="oX">`,1)}<div class="hint">الإجمالي: <b>${money(tot)}</b>${dsc?' (بعد خصم '+dsc+'%)':''}${APPCFG.payInfo?'<br>'+esc(APPCFG.payInfo):''}</div></div>`,async()=>{
+ openD('تأكيد الطلب',`<div class="form">${F('الاسم',`<input id="oN" value="${esc(ME.name||'')}">`)}${F('رقم الموبايل',`<input id="oP" type="tel" dir="ltr" value="${esc(ME.phone||'')}">`)}${F('العنوان / المحافظة والقرية *',`<textarea id="oA" rows="2">${esc(localStorage.getItem('daftar-addr')||'')}</textarea>`,1)}${F('ملاحظات',`<input id="oX">`,1)}<div class="hint">الإجمالي: <b>${money(tot)}</b>${dsc?' (بعد خصم '+dsc+'%)':''}</div><div style="grid-column:1/-1">${APPCFG.instapay||APPCFG.payInfo?payCard():''}</div></div>`,async()=>{
   if(!v('oA')){$('#ferr').textContent='اكتب العنوان';return}if(!navigator.onLine){$('#ferr').textContent='محتاج نت عشان الطلب يتبعت';return}
   try{localStorage.setItem('daftar-addr',v('oA'));await FB.setDoc(D('orders',msId()),{farmId:ME.fid,farmName:ME.farmName||CFG.farm||'',uid:ME.uid,name:v('oN'),phone:normPhone(v('oP'))||ME.phone,address:v('oA'),note:v('oX'),items,subtotal:sub,disc:dsc,total:tot,status:'new',createdAt:Date.now(),updatedAt:Date.now()});CART={};closeD();toast('الطلب اتبعت — هنكلّمك نأكده');loadStore()}catch(e){$('#ferr').textContent=errMsg(e)}},'ابعت الطلب')}
 
@@ -572,7 +573,7 @@ async function askPro(){if(!navigator.onLine)return toast('محتاج نت');try
 const PLANS={free:{n:'الباقة المجانية',s:'مجاني'},basic:{n:'الباقة الأساسية',s:'أساسي'},pro:{n:'الباقة الاحترافية',s:'احترافي'}};
 const untilYmd=()=>ME&&ME.planUntil&&ME.planUntil.toMillis?ymd(new Date(ME.planUntil.toMillis())):(ME&&ME.planUntil&&ME.planUntil.seconds?ymd(new Date(ME.planUntil.seconds*1000)):'');
 function effPlan(){if(!CLOUD())return 'pro';let p=ME.plan||'free';if(!PLANS[p])p='pro';const u=untilYmd();if(p!=='free'&&u&&u<TODAY)return 'free';return p}
-function planLim(p){return{animals:p==='free'?(+APPCFG.freeLimit||30):p==='basic'?(+APPCFG.basicLimit||300):Infinity,workers:p==='free'?0:p==='basic'?2:Infinity,fin:p!=='free',disc:p==='basic'?5:p==='pro'?10:0}}
+function planLim(p){return{animals:p==='free'?(+APPCFG.freeLimit||25):p==='basic'?(+APPCFG.basicLimit||300):Infinity,workers:p==='free'?0:p==='basic'?2:Infinity,fin:p!=='free',disc:p==='basic'?5:p==='pro'?10:0}}
 const plansOn=()=>CLOUD()&&APPCFG.plansOn===true;
 const fatHeads=()=>ST.fat.filter(b=>!b.sale).reduce((s,b)=>s+Math.max(0,(+b.heads||0)-(+b.dead||0)),0);
 const planCount=()=>active().length+fatHeads();
@@ -587,9 +588,13 @@ function plansDlg(){const cur=effPlan(),own=isOwnerMe(),row=(t,f)=>`<tr><td>${t}
  ${row('الدعم والاستشارة',p=>p==='free'?'رسائل':p==='basic'?'أولوية في الرد':'متابعة واتساب')}${row('خصم المتجر',p=>planLim(p).disc?planLim(p).disc+'%':'—')}${row('السعر شهرياً',p=>pr(p,'m'))}${row('السعر سنوياً',p=>pr(p,'y'))}</tbody></table></div>
  <p class="mute small">الاشتراك السنوي بسعر 10 شهور.${APPCFG.planText?'<br>'+esc(APPCFG.planText):''}</p>
  ${own&&CLOUD()?`<div class="dacts">${['basic','pro'].map(p=>`<button class="btn pri" data-sub="${p}" data-per="m">${PLANS[p].s} شهري</button><button class="btn" data-sub="${p}" data-per="y">${PLANS[p].s} سنوي</button>`).join('')}</div>`:(CLOUD()?'<p class="mute small">صاحب المزرعة هو اللي يقدر يشترك.</p>':'')}`,null)}
+function payCard(){const n=String(APPCFG.instapay||'').replace(/[^\d]/g,'');let h='';
+ if(n)h+=`<div class="pay"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#4b2a7a"/><rect x="13" y="7" width="14" height="26" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M17 18h6m-2-2.5 2.5 2.5-2.5 2.5M23 23h-6m2-2.5L16.5 23l2.5 2.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="flex:1;min-width:0"><b>حوّل على إنستاباي</b><div class="mute small">على الرقم</div><b dir="ltr" style="font-size:20px;letter-spacing:.5px">${esc(n)}</b></div><button type="button" class="btn sm" data-copy="${esc(n)}">نسخ الرقم</button></div>`;
+ if(APPCFG.payInfo)h+=`<div class="hint" style="white-space:pre-line">${esc(APPCFG.payInfo)}</div>`;
+ return h||'<div class="hint">هنكلّمك نقولك طريقة الدفع.</div>'}
 function subDlg(p,per){const price=planPrice(p,per),nm=PLANS[p].n+' — '+(per==='y'?'سنة':'شهر');
  openD('اشتراك '+PLANS[p].s,`<p><b>${esc(nm)}</b>${price?' — <b>'+price.toLocaleString('en-US')+' ج.م</b>':''}</p>
- <div class="hint" style="white-space:pre-line">${APPCFG.payInfo?esc(APPCFG.payInfo):'هنكلّمك نقولك طريقة الدفع.'}</div>
+ ${payCard()}
  <p class="small">بعد ما تحوّل، دوس «ابعت طلب الاشتراك» وصوّر إيصال التحويل. هنفعّل الباقة أول ما نراجعه.</p>`,()=>{closeD();formTicket({k:'plan',s:'طلب اشتراك: '+nm,t:`عايز أشترك في ${nm}${price?' ('+price.toLocaleString('en-US')+' ج.م)':''}.\nحوّلت المبلغ — صورة الإيصال مرفقة.`})},'ابعت طلب الاشتراك')}
 function planBanner(){if(!CLOUD()||!isOwnerMe())return '';const p=effPlan(),u=untilYmd(),raw=ME.plan||'free';let h='';
  if(raw!=='free'&&u&&u<TODAY)h+=`<div class="demo"><b>اشتراكك انتهى</b><span>${esc((PLANS[raw]||PLANS.pro).n)} خلصت يوم ${fmt(u)}${plansOn()?' ورجعت للباقة المجانية':''}.</span><button class="btn sm pri" data-do="plans">جدّد الاشتراك</button></div>`;
