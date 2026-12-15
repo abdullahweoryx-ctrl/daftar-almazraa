@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "2.2",
-  "notes": "قسم التسمين، شاشة قطيع أوضح بالأيقونات، تنبيه تجهيز مكان الولادة قبلها بشهر والولادة قبلها بـ5 أيام، والباقات",
+  "versionCode": 10,
+  "versionName": "2.3",
+  "notes": "الدفع بإنستاباي في صفحة الاشتراك، وأسعار الباقات",
   "apk": "https://raw.githubusercontent.com/abdullahweoryx-ctrl/daftar-almazraa/main/daftar.apk"
 }
