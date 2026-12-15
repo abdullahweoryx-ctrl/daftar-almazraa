@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "2.3",
-  "notes": "الدفع بإنستاباي في صفحة الاشتراك، وأسعار الباقات",
+  "versionCode": 11,
+  "versionName": "2.4",
+  "notes": "مسح الحساب من الإعدادات، وتحسينات لنسخة جوجل بلاي",
   "apk": "https://raw.githubusercontent.com/abdullahweoryx-ctrl/daftar-almazraa/main/daftar.apk"
 }
