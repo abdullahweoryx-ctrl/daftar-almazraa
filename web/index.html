@@ -302,6 +302,7 @@ let CFG={farm:'مزرعتي',cur:'ج.م',gest:{},vacc:VACC0,dew:DEW0,demo:false,
 const THEMES={green:['أخضر المرعى','#1f5135','#ffffff','#e4f0e7','#1f5135'],brown:['بني طيني','#6b4226','#ffffff','#f3e6da','#5a3720'],blue:['أزرق','#1d4e79','#ffffff','#e2edf7','#1d4e79'],red:['نبيتي','#7a1f2b','#ffffff','#f6e3e5','#7a1f2b'],dark:['فحمي','#26282b','#ffffff','#e9eaec','#26282b'],yellow:['أصفر','#f5c518','#1a1600','#f5c518','#1a1600']};
 function applyTheme(){const t=THEMES[CFG.theme]||THEMES.green,r=document.documentElement.style;if(applyTheme.k!==CFG.theme){applyTheme.k=CFG.theme;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t[1];if(window.AndroidApp)try{window.AndroidApp.setBars(t[1],CFG.theme==='yellow')}catch(_){}}r.setProperty('--hd',t[1]);r.setProperty('--hdInk',t[2]);r.setProperty('--tag',t[3]);r.setProperty('--tagInk',t[4])}
 const NA=window.AndroidApp||null,CAP=!!NA;
+const PLAY=!!(NA&&NA.channel&&NA.channel()==='play');
 const PL=()=>null;
 let IDB=null;
 function idbOpen(name){return new Promise((ok,no)=>{const r=indexedDB.open(name||'daftar-almazraa',2);r.onupgradeneeded=()=>{const d=r.result;for(const k of [...Object.keys(ST),'kv','photos','outbox'])if(!d.objectStoreNames.contains(k))d.createObjectStore(k)};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
@@ -404,7 +405,7 @@ async function applyRemote(col,id,data){
 function farmCounts(){const act=active(),c={animals:act.length,mothers:act.filter(a=>a.sex==='f'&&mature(a)).length,events:ST.events.length};for(const k of SPK)c[k]=act.filter(a=>a.sp===k).length;return c}
 
 function watchFarm(){if(SY.unsub)SY.unsub();
- SY.unsub=FB.onSnapshot(D('farms',SY.fid),s=>{if(!s.exists())return;FARM=s.data();
+ SY.unsub=FB.onSnapshot(D('farms',SY.fid),s=>{if(!s.exists()){if(!s.metadata||!s.metadata.fromCache){toast('المزرعة دي اتمسحت');logout(true)}return}FARM=s.data();
   if(!FARM.members||!FARM.members[ME.uid]){toast('حسابك اتشال من المزرعة دي');logout(true);return}
   ME={...ME,role:FARM.members[ME.uid],farmName:FARM.name,plan:FARM.plan||'free',planUntil:FARM.planUntil||null};saveMe(ME);
   if(SY.remoteRev!==FARM.rev){SY.remoteRev=FARM.rev??0;schedSync(800)}render()},
@@ -506,6 +507,7 @@ async function loadInbox(force){if(!CLOUD())return;try{INBOX=JSON.parse(localSto
 async function loadTickets(force){if(!CLOUD())return;try{const s=await FB.getDocs(FB.query(FB.collection(fdb,'tickets'),FB.where('farmId','==',ME.fid)));TICKETS=s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.updatedAt||0)-(x.updatedAt||0));render()}catch(e){console.warn(e)}}
 const unreadCount=()=>{const r=+localStorage.getItem(readKey())||0;return INBOX.filter(m=>(m.at||0)>r).length+TICKETS.filter(t=>t.userUnread).length};
 const KIND={vet:'استشارة بيطرية',support:'دعم فني',plan:'طلب ترقية الباقة',other:'أخرى'};
+const KINDS=()=>Object.entries(KIND).filter(([k])=>!(PLAY&&k==='plan'));
 function vInbox(){
  const el=$('#v-inbox');if(!CLOUD()){el.innerHTML='<div class="panel"><p class="mute">الرسائل محتاجة تسجيل دخول.</p></div>';return}
  const r=+localStorage.getItem(readKey())||0;
@@ -515,7 +517,7 @@ function vInbox(){
  <div class="panel"><div class="ph"><h2>رسائل الإدارة</h2><span class="grow"></span><button class="btn sm" data-do="refreshInbox">تحديث</button></div>
  ${INBOX.length?'<ul class="tl">'+INBOX.map(m=>`<li><span class="d">${fmt(ymd(new Date(m.at||Date.now())))}</span><span><b>${esc(m.title||'')}</b>${(m.at||0)>r?' <span class="badge b-red">جديد</span>':''}<br><span style="white-space:pre-line">${esc(m.body||'')}</span>${m.link&&/^https:\/\//.test(m.link)?`<br><a href="${esc(m.link)}">فتح الرابط</a>`:''}</span><span></span></li>`).join('')+'</ul>':'<p class="mute">مفيش رسائل.</p>'}</div></div>`;
  if(INBOX.length&&(INBOX[0].at||0)>r){localStorage.setItem(readKey(),String(INBOX[0].at));setTimeout(render,1500)}}
-function formTicket(pre){openD(pre&&pre.k==='plan'?'طلب اشتراك':'سؤال جديد',`<div class="form">${F('النوع',`<select id="tK">${opt(Object.entries(KIND),'vet')}</select>`)}${F('الحيوان (اختياري)',`<select id="tA">${aOpts(active(),'','—')}</select>`)}${F('الموضوع *',`<input id="tS" placeholder="مثلاً: نعجة مش بتاكل">`,1)}${F('اشرح المشكلة *',`<textarea id="tT" rows="5"></textarea>`,1)}<div class="pfield" id="tImg"></div></div>`,async()=>{
+function formTicket(pre){openD(pre&&pre.k==='plan'?'طلب اشتراك':'سؤال جديد',`<div class="form">${F('النوع',`<select id="tK">${opt(KINDS(),'vet')}</select>`)}${F('الحيوان (اختياري)',`<select id="tA">${aOpts(active(),'','—')}</select>`)}${F('الموضوع *',`<input id="tS" placeholder="مثلاً: نعجة مش بتاكل">`,1)}${F('اشرح المشكلة *',`<textarea id="tT" rows="5"></textarea>`,1)}<div class="pfield" id="tImg"></div></div>`,async()=>{
   const k=v('tK'),s=v('tS'),t=v('tT'),a=byId(v('tA'));if(!s||!t){$('#ferr').textContent='اكتب الموضوع والمشكلة';return}if(!navigator.onLine){$('#ferr').textContent='محتاج نت عشان يتبعت';return}
   const msg={f:'u',t:(a?`[${kind(a)} رقم ${a.tag} — ${ageTxt(a)}] `:'')+t,at:Date.now(),n:ME.name};if(TIMG)msg.img=TIMG;
   try{await FB.setDoc(D('tickets',msId()),{farmId:ME.fid,farmName:ME.farmName||CFG.farm||'',uid:ME.uid,name:ME.name,phone:ME.phone,kind:k,subject:s,status:'open',createdAt:Date.now(),updatedAt:Date.now(),msgs:[msg],userUnread:false,adminUnread:true});TIMG='';closeD();toast('اتبعت — هيوصلك الرد هنا');loadTickets(true)}catch(e){$('#ferr').textContent=errMsg(e)}},'ابعت');
@@ -560,6 +562,31 @@ function accountPanel(){if(!CLOUD())return '';const own=ME.role==='owner',mem=FA
  ${own?`<div class="panel"><div class="ph"><h2>العمال</h2><span class="grow"></span><button class="btn pri" data-do="invite">+ إضافة عامل</button></div>
  <p class="mute small">كل عامل بيدخل برقمه وباسورده ويشوف نفس المزرعة ويسجّل فيها. العمال مش بيشوفوا الحسابات ومش بيقدروا يمسحوا حيوانات.</p>
  <ul class="tl">${mem.map(([u,i])=>`<li><span class="d">${i.role==='owner'?'صاحب المزرعة':'عامل'}</span><span><b>${esc(i.name||'')}</b> <span class="mute" dir="ltr">${esc(i.phone||'')}</span></span><span class="acts">${i.role!=='owner'?`<button class="btn sm dng" data-kick="${esc(u)}">إزالة</button>`:''}</span></li>`).join('')}</ul></div>`:''}`}
+function formDelAcc(){const own=ME.role==='owner',mem=own?workerCount():0;
+ openD('مسح حسابي نهائياً',`<div class="hint" style="background:light-dark(#fbe3df,#3d1712)"><b>${own?'هيتمسح حسابك ومزرعتك بالكامل':'هيتمسح حسابك'}</b><br>${own?`كل الحيوانات والسجلات والصور والحسابات والتسمين والرسائل والطلبات هتتمسح من السيرفر ومن الموبايل ده، ومش هتقدر ترجّعها.${mem?' العمال ('+mem+') مش هيقدروا يدخلوا على المزرعة تاني.':''} لو محتاج بياناتك، اعمل نسخة احتياطية الأول.`:'هتتشال من المزرعة وهيتمسح حسابك ورسايلك وطلباتك. بيانات المزرعة نفسها هتفضل عند صاحبها.'}</div><div class="form">${F('اكتب الباسورد للتأكيد',`<input id="dP" type="password" autocomplete="current-password">`,1)}${F('اكتب كلمة «امسح»',`<input id="dW">`,1)}</div>`,async()=>{
+  if(v('dW')!=='امسح'){$('#ferr').textContent='اكتب كلمة «امسح» بالظبط';return}if(!navigator.onLine){$('#ferr').textContent='محتاج نت';return}
+  const u=fbAuth.currentUser;if(!u){$('#ferr').textContent='سجّل دخول تاني';return}
+  try{await FB.reauthenticateWithCredential(u,FB.EmailAuthProvider.credential(u.email,$('#dP').value))}catch(e){$('#ferr').textContent='الباسورد غلط';return}
+  $('#ferr').textContent='جارٍ المسح… متقفلش التطبيق';
+  try{await deleteAccount(own);closeD();toast('اتمسح حسابك')}catch(e){console.warn(e);$('#ferr').textContent='تعذّر المسح: '+errMsg(e)}},'امسح نهائياً')}
+async function delWhere(col,field,val){const s=await FB.getDocs(FB.query(FB.collection(fdb,col),FB.where(field,'==',val)));for(const d of s.docs)await FB.deleteDoc(d.ref).catch(()=>{})}
+async function deleteAccount(own){const uid=ME.uid,fid=ME.fid;
+ if(SY.unsub){SY.unsub();SY.unsub=null}clearTimeout(SY.t);SY.fid=null;
+ await delWhere('tickets','uid',uid);await delWhere('orders','uid',uid);
+ if(own){
+  await delWhere('invites','by',uid);
+  for(const col of COLS){for(;;){const s=await FB.getDocs(FB.query(FB.collection(fdb,'farms',fid,col),FB.limit(300)));if(!s.size)break;const b=FB.writeBatch(fdb);for(const d of s.docs)b.delete(d.ref);await b.commit();if(s.size<300)break}}
+  await FB.deleteDoc(D('farms',fid));
+ }else{
+  await FB.updateDoc(D('farms',fid),{['members.'+uid]:FB.deleteField(),['membersInfo.'+uid]:FB.deleteField()});
+ }
+ await FB.deleteDoc(D('users',uid));
+ await FB.deleteUser(fbAuth.currentUser);
+ try{for(const k of [...Object.keys(ST),'kv','photos','outbox'])await idbClear(k)}catch(_){}
+ try{IDB&&IDB.close();indexedDB.deleteDatabase('daftar-f-'+fid)}catch(_){}
+ OB.clear();ME=null;saveMe(null);for(const k of Object.keys(ST))ST[k]=[];
+ for(const k of ['daftar-inbox','daftar-inbox-at','daftar-seen','daftar-addr'])localStorage.removeItem(k);
+ render();showAuth('login','اتمسح الحساب وكل بياناته.')}
 async function makeInvite(){if(!navigator.onLine)return toast('محتاج نت');if(plansOn()){const L=planLim(effPlan()).workers;if(workerCount()>=L){if(await ask('محتاج باقة أعلى',`<p>${esc(PLANS[effPlan()].n)} ${L?'بتسمح بـ '+L+' عمال بس':'لصاحب المزرعة بس'}. رقّي الباقة عشان تضيف عمال.</p>`,'شوف الباقات'))plansDlg();return}}const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';const r=crypto.getRandomValues(new Uint32Array(6));for(const x of r)c+=A[x%A.length];
  try{await FB.setDoc(D('invites',c),{farmId:ME.fid,farmName:ME.farmName||CFG.farm||'',by:ME.uid,role:'worker',createdAt:FB.serverTimestamp(),exp:FB.Timestamp.fromMillis(Date.now()+7*864e5),usedBy:null});
   const txt=`انضم لمزرعة «${ME.farmName||CFG.farm||''}» على تطبيق دفتر المزرعة.\nنزّل التطبيق واختار «عامل عندي كود» واكتب الكود: ${c}${APPCFG.appLink?'\nرابط التطبيق: '+APPCFG.appLink:''}`;
@@ -585,20 +612,20 @@ const limTxt=n=>n===Infinity?'من غير حد':n===0?'—':String(n);
 function plansDlg(){const cur=effPlan(),own=isOwnerMe(),row=(t,f)=>`<tr><td>${t}</td>${['free','basic','pro'].map(p=>`<td class="${p===cur?'cur':''}">${f(p)}</td>`).join('')}</tr>`,pr=(p,per)=>p==='free'?'0':planPrice(p,per)?planPrice(p,per).toLocaleString('en-US')+' ج.م':'يتحدد قريباً';
  openD('الباقات',`<div style="overflow-x:auto"><table class="ptbl"><thead><tr><th></th>${['free','basic','pro'].map(p=>`<th class="${p===cur?'cur':''}">${PLANS[p].s}${p===cur?'<br><span class="badge b-preg">باقتك</span>':''}</th>`).join('')}</tr></thead><tbody>
  ${row('عدد الحيوانات',p=>limTxt(planLim(p).animals))}${row('العمال',p=>p==='free'?'صاحب المزرعة بس':limTxt(planLim(p).workers))}${row('التنبيهات والسجلات وشجرة العيلة',()=>'✓')}${row('التسمين',()=>'✓')}${row('الحسابات',p=>p==='free'?'الشهر الحالي':'كاملة')}${row('المزامنة والنسخ الاحتياطي',()=>'✓')}
- ${row('الدعم والاستشارة',p=>p==='free'?'رسائل':p==='basic'?'أولوية في الرد':'متابعة واتساب')}${row('خصم المتجر',p=>planLim(p).disc?planLim(p).disc+'%':'—')}${row('السعر شهرياً',p=>pr(p,'m'))}${row('السعر سنوياً',p=>pr(p,'y'))}</tbody></table></div>
- <p class="mute small">الاشتراك السنوي بسعر 10 شهور.${APPCFG.planText?'<br>'+esc(APPCFG.planText):''}</p>
- ${own&&CLOUD()?`<div class="dacts">${['basic','pro'].map(p=>`<button class="btn pri" data-sub="${p}" data-per="m">${PLANS[p].s} شهري</button><button class="btn" data-sub="${p}" data-per="y">${PLANS[p].s} سنوي</button>`).join('')}</div>`:(CLOUD()?'<p class="mute small">صاحب المزرعة هو اللي يقدر يشترك.</p>':'')}`,null)}
+ ${row('الدعم والاستشارة',p=>p==='free'?'رسائل':p==='basic'?'أولوية في الرد':'متابعة واتساب')}${row('خصم المتجر',p=>planLim(p).disc?planLim(p).disc+'%':'—')}${PLAY?'':row('السعر شهرياً',p=>pr(p,'m'))+row('السعر سنوياً',p=>pr(p,'y'))}</tbody></table></div>
+ ${PLAY?'':`<p class="mute small">الاشتراك السنوي بسعر 10 شهور.${APPCFG.planText?'<br>'+esc(APPCFG.planText):''}</p>`}
+ ${PLAY?'':own&&CLOUD()?`<div class="dacts">${['basic','pro'].map(p=>`<button class="btn pri" data-sub="${p}" data-per="m">${PLANS[p].s} شهري</button><button class="btn" data-sub="${p}" data-per="y">${PLANS[p].s} سنوي</button>`).join('')}</div>`:(CLOUD()?'<p class="mute small">صاحب المزرعة هو اللي يقدر يشترك.</p>':'')}`,null)}
 function payCard(){const n=String(APPCFG.instapay||'').replace(/[^\d]/g,'');let h='';
  if(n)h+=`<div class="pay"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#4b2a7a"/><rect x="13" y="7" width="14" height="26" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M17 18h6m-2-2.5 2.5 2.5-2.5 2.5M23 23h-6m2-2.5L16.5 23l2.5 2.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="flex:1;min-width:0"><b>حوّل على إنستاباي</b><div class="mute small">على الرقم</div><b dir="ltr" style="font-size:20px;letter-spacing:.5px">${esc(n)}</b></div><button type="button" class="btn sm" data-copy="${esc(n)}">نسخ الرقم</button></div>`;
  if(APPCFG.payInfo)h+=`<div class="hint" style="white-space:pre-line">${esc(APPCFG.payInfo)}</div>`;
  return h||'<div class="hint">هنكلّمك نقولك طريقة الدفع.</div>'}
-function subDlg(p,per){const price=planPrice(p,per),nm=PLANS[p].n+' — '+(per==='y'?'سنة':'شهر');
+function subDlg(p,per){if(PLAY)return;const price=planPrice(p,per),nm=PLANS[p].n+' — '+(per==='y'?'سنة':'شهر');
  openD('اشتراك '+PLANS[p].s,`<p><b>${esc(nm)}</b>${price?' — <b>'+price.toLocaleString('en-US')+' ج.م</b>':''}</p>
  ${payCard()}
  <p class="small">بعد ما تحوّل، دوس «ابعت طلب الاشتراك» وصوّر إيصال التحويل. هنفعّل الباقة أول ما نراجعه.</p>`,()=>{closeD();formTicket({k:'plan',s:'طلب اشتراك: '+nm,t:`عايز أشترك في ${nm}${price?' ('+price.toLocaleString('en-US')+' ج.م)':''}.\nحوّلت المبلغ — صورة الإيصال مرفقة.`})},'ابعت طلب الاشتراك')}
 function planBanner(){if(!CLOUD()||!isOwnerMe())return '';const p=effPlan(),u=untilYmd(),raw=ME.plan||'free';let h='';
- if(raw!=='free'&&u&&u<TODAY)h+=`<div class="demo"><b>اشتراكك انتهى</b><span>${esc((PLANS[raw]||PLANS.pro).n)} خلصت يوم ${fmt(u)}${plansOn()?' ورجعت للباقة المجانية':''}.</span><button class="btn sm pri" data-do="plans">جدّد الاشتراك</button></div>`;
- else if(raw!=='free'&&u&&diff(u,TODAY)<=7)h+=`<div class="demo"><b>الاشتراك قرب يخلص</b><span>باقي ${diff(u,TODAY)} يوم على ${esc(PLANS[p].n)} (لحد ${fmt(u)}).</span><button class="btn sm pri" data-do="plans">جدّد</button></div>`;
+ if(raw!=='free'&&u&&u<TODAY)h+=`<div class="demo"><b>اشتراكك انتهى</b><span>${esc((PLANS[raw]||PLANS.pro).n)} خلصت يوم ${fmt(u)}${plansOn()?' ورجعت للباقة المجانية':''}.</span>${PLAY?'':'<button class="btn sm pri" data-do="plans">جدّد الاشتراك</button>'}</div>`;
+ else if(raw!=='free'&&u&&diff(u,TODAY)<=7)h+=`<div class="demo"><b>الاشتراك قرب يخلص</b><span>باقي ${diff(u,TODAY)} يوم على ${esc(PLANS[p].n)} (لحد ${fmt(u)}).</span>${PLAY?'':'<button class="btn sm pri" data-do="plans">جدّد</button>'}</div>`;
  if(plansOn()){const lim=planLim(p).animals,n=planCount();if(lim!==Infinity&&n>=lim*.9)h+=`<div class="demo"><b>${n>=lim?'وصلت لحد باقتك':'قربت توصل لحد باقتك'}</b><span>${n} من ${lim} حيوان في ${esc(PLANS[p].n)}.</span><button class="btn sm pri" data-do="plans">شوف الباقات</button></div>`}
  return h}
 function usageRows(){const p=effPlan(),L=planLim(p),n=planCount(),w=workerCount(),bar=(a,b)=>b===Infinity?'':`<span class="track"><i style="width:${Math.min(100,b?a/b*100:100)}%"></i></span>`;
@@ -625,6 +652,7 @@ async function importBk(file){
 const UPD_URL='https://raw.githubusercontent.com/abdullahweoryx-ctrl/daftar-almazraa/main/version.json';
 let UPI=null,updLast=0,updBusy=false;
 async function checkUpd(force){
+ if(PLAY)return force&&toast('التحديثات بتنزل من جوجل بلاي');
  if(!NA||!NA.installUpdate||UPD_URL.includes('__GHUSER__'))return force&&toast('التحديث التلقائي مش متظبط في الإصدار ده');
  if(!force&&Date.now()-updLast<6*3600e3)return;updLast=Date.now();
  try{const r=await fetch(UPD_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
@@ -725,7 +753,7 @@ function tasks(){
   push('vx:'+e.id,e.next,`${e.t==='vacc'?'تحصين':'جرعة'} ${e.name} — ${who}`,e.aid||null,'re:'+e.id)}
  for(const f of ST.feed){const x=feedStat(f);if(x.low)push('feed:'+f.id+':'+Math.round(x.stock),TODAY,`العلف «${f.name}» قارب على النفاد — باقي ${+x.stock.toFixed(1)} ${f.unit}${x.left!=null?' (يكفي '+x.left+' يوم)':''}`,null,'feed:'+f.id)}
  for(const e of ST.events)if(e.t==='task'&&!e.done)push('task:'+e.id,e.d,e.title,e.aid||null,'task:'+e.id);
- if(CLOUD()&&isOwnerMe()&&(ME.plan||'free')!=='free'){const u=untilYmd();if(u&&u>=TODAY)push('plan:'+u,add(u,-7),'اشتراك '+PLANS[effPlan()].n+' بينتهي '+fmt(u)+' — جدّده',null,'plans',1)}
+ if(CLOUD()&&isOwnerMe()&&!PLAY&&(ME.plan||'free')!=='free'){const u=untilYmd();if(u&&u>=TODAY)push('plan:'+u,add(u,-7),'اشتراك '+PLANS[effPlan()].n+' بينتهي '+fmt(u)+' — جدّده',null,'plans',1)}
  for(const b of ST.fat){if(b.sale)continue;const x=fatStat(b);push('fw:'+b.id+':'+x.lastD,add(x.lastD,14),`وزنة دفعة التسمين «${b.name}»`,null,'fatw:'+b.id);
   if(x.eta)push('ft:'+b.id+':'+x.eta,x.eta,`دفعة «${b.name}» قربت توصل الوزن المستهدف (${b.tw} كجم) — جهّز للبيع`,null,'fat:'+b.id,1)}
  return T.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0);
@@ -976,7 +1004,8 @@ function vSettings(){
  <div class="panel"><div class="ph"><h2>برنامج التحصين</h2><span class="grow"></span><button class="btn" data-do="addVx">+ تحصين</button></div><table class="stack"><thead><tr><th>الاسم</th><th>الأنواع</th><th>يتكرر كل (يوم)</th><th></th></tr></thead><tbody>${(CFG.vacc||[]).map((v,i)=>`<tr><td><input data-vn="${i}" value="${esc(v.name)}"></td><td>${SPK.map(k=>`<label class="small" style="white-space:nowrap;margin-inline-end:8px"><input type="checkbox" data-vs="${i}" value="${k}" ${v.sp.includes(k)?'checked':''} style="width:auto;min-height:0"> ${SP[k].n}</label>`).join('')}</td><td style="width:120px"><input type="number" min="1" data-ve="${i}" value="${esc(v.every)}"></td><td><button class="btn sm dng" data-delvx="${i}">حذف</button></td></tr>`).join('')}</tbody></table><div class="dacts"><button class="btn pri" data-do="saveVx">حفظ البرنامج</button></div></div>
  <div class="panel"><div class="ph"><h2>التنبيهات</h2></div><div class="form">${F('إشعارات المواعيد',`<select id="sN">${opt([['on','شغّالة'],['off','مقفولة']],CFG.notif===false?'off':'on')}</select>`)}${F('ساعة الإشعار كل يوم',`<select id="sH">${opt([5,6,7,8,9,10,12,14,16,18,20].map(h=>[String(h),(h>12?h-12:h)+(h<12?' صباحاً':h===12?' ظهراً':' مساءً')]),String(CFG.nHour||8))}</select>`)}</div><p class="mute small">الموبايل هيبعت إشعار في الساعة دي في كل يوم فيه مواعيد (ولادة، تلقيح، تحصين، فطام، علف…).</p><div class="dacts"><button class="btn pri" data-do="saveN">حفظ</button></div></div>
  <div class="panel"><div class="ph"><h2>نسخة احتياطية</h2></div><p class="mute small">${CLOUD()?'بياناتك متخزنة أونلاين على حسابك وعلى الموبايل كمان. النسخة الاحتياطية زيادة أمان.':'كل البيانات والصور محفوظة على الموبايل ده بس.'} اعمل نسخة كل أسبوع واحفظها على Google Drive أو ابعتها لنفسك على واتساب، وتقدر ترجّعها على أي موبايل تاني.${CFG.lastBk?' آخر نسخة: '+fmt(CFG.lastBk)+'.':''}</p><div class="dacts"><button class="btn pri" data-do="copyBk">اعمل نسخة احتياطية</button>${isOwnerMe()?'<label class="btn filebtn">استرجاع من ملف<input type="file" id="bkFile"></label>':''}<span class="grow"></span>${CLOUD()?'':'<button class="btn" data-do="demo">تحميل بيانات تجريبية</button>'}${isOwnerMe()?'<button class="btn dng" data-do="wipe">'+(CLOUD()?'مسح كل بيانات المزرعة':'مسح كل البيانات')+'</button>':''}</div></div>
- <p class="mute small">دفتر المزرعة — الإصدار ${esc(NA?NA.version():'1.0')} <button class="btn sm" data-do="chkUpd">تحقق من التحديثات</button> · يعمل بدون إنترنت ولا يرسل أي بيانات خارج الموبايل.</p>`;
+ <p class="mute small">دفتر المزرعة — الإصدار ${esc(NA?NA.version():'1.0')}${PLAY?'':' <button class="btn sm" data-do="chkUpd">تحقق من التحديثات</button>'} · ${CLOUD()?'بياناتك متخزنة على حسابك أونلاين وبتشتغل من غير نت وتتزامن لما النت يرجع.':'البيانات محفوظة على الموبايل ده بس.'} <a href="https://abdullahweoryx-ctrl.github.io/daftar-almazraa/privacy.html">سياسة الخصوصية</a></p>
+ ${CLOUD()?'<div class="panel"><div class="ph"><h2>مسح الحساب</h2></div><p class="mute small">تقدر تمسح حسابك وكل بياناتك من السيرفر نهائياً.</p><div class="dacts"><button class="btn dng" data-do="delAcc">مسح حسابي نهائياً</button></div></div>':''}`;
 }
 
 /* ---------- dialogs ---------- */
@@ -1265,7 +1294,7 @@ document.addEventListener('click',async e=>{
  if(d.delfl){if(await ask('حذف الحركة؟','','احذف')){await del('feedlog',d.delfl);if(ST.fin.some(f=>f.id==='fd-'+d.delfl))await del('fin','fd-'+d.delfl)}return}
  if(d.delfeed){if(!await ask('حذف الصنف؟','<p>سيتم حذف الصنف وكل حركاته.</p>','احذف'))return;closeD();for(const x of ST.feedlog.filter(x=>x.item===d.delfeed))await del('feedlog',x.id);return del('feed',d.delfeed)}
  if(d.delvx!=null){CFG.vacc=CFG.vacc.filter((_,i)=>i!==+d.delvx);return putCfg()}
- const A={authGo,newTicket:()=>formTicket(),plans:plansDlg,addFat:()=>formFat(),refreshInbox:()=>{loadInbox(true);loadTickets(true)},refreshStore:loadStore,checkout,clearCart:()=>{CART={};render()},logout:()=>logout(false),chpw:formChpw,invite:makeInvite,askPro,noTImg:()=>{TIMG='';drawTImg()},feedItem:()=>formFeedItem(),addAnimal:()=>formAnimal(),mate:()=>formMate(),preg:()=>formSimple('preg'),birth:()=>formBirth(),vacc:()=>formHealth('vacc'),deworm:()=>formHealth('deworm',{scope:'all'}),treat:()=>formHealth('treat'),weight:()=>formWeight(),task:()=>formNote('',true),fin:formFin,demo,wipe,
+ const A={authGo,newTicket:()=>formTicket(),plans:plansDlg,addFat:()=>formFat(),refreshInbox:()=>{loadInbox(true);loadTickets(true)},refreshStore:loadStore,checkout,clearCart:()=>{CART={};render()},logout:()=>logout(false),chpw:formChpw,invite:makeInvite,askPro,delAcc:formDelAcc,noTImg:()=>{TIMG='';drawTImg()},feedItem:()=>formFeedItem(),addAnimal:()=>formAnimal(),mate:()=>formMate(),preg:()=>formSimple('preg'),birth:()=>formBirth(),vacc:()=>formHealth('vacc'),deworm:()=>formHealth('deworm',{scope:'all'}),treat:()=>formHealth('treat'),weight:()=>formWeight(),task:()=>formNote('',true),fin:formFin,demo,wipe,
   saveMilk:async()=>{const r={};let bad=0;for(const i of document.querySelectorAll('[data-milk]')){if(i.value==='')continue;const n=+i.value;if(!(n>=0)||n>80){bad++;continue}r[i.dataset.milk]=n}if(bad)return toast('في رقم غير منطقي — راجع الكميات');await put('milk',{id:MD,r});toast('تم حفظ لبن '+fmt(MD))},
   saveSet:async()=>{CFG.farm=v('sFarm')||'مزرعتي';CFG.cur=v('sCur')||'ج.م';CFG.gest={};for(const k of SPK){const n=+v('g_'+k);if(n>=60&&n<=400&&n!==SP[k].gest)CFG.gest[k]=n}await putCfg();toast('تم الحفظ')},
   addVx:()=>{CFG.vacc=[...(CFG.vacc||[]),{name:'تحصين جديد',sp:[],every:365}];render()},
