@@ -96,6 +96,8 @@ body{-webkit-tap-highlight-color:transparent}
 .mute{color:var(--mute)}.small{font-size:14px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
 .kpi{background:var(--card);border-radius:14px;padding:14px 16px}
+a.kpi.go,button.kpi.go{display:block;color:inherit;text-decoration:none;border:0;font:inherit;text-align:start;cursor:pointer;position:relative;width:100%}a.kpi.go::after,button.kpi.go::after{content:'‹';position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);font-size:24px;opacity:.35}a.kpi.go:active,button.kpi.go:active{filter:brightness(.94)}
+button.kpi.go[aria-pressed=true]{outline:2px solid var(--soil);outline-offset:-2px}
 .kpi b{display:block;font:800 clamp(30px,4vw,42px)/1.1 Cairo,sans-serif}
 .kpi.alert b{color:var(--red)}
 @media(max-width:600px){.top .wrap{padding-top:10px;padding-bottom:8px;gap:6px 10px}.top h1{font-size:25px}.top .btn.y{min-height:38px;padding:4px 12px;font-size:14px}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:12px 14px}.kpi b{font-size:30px}.kpis .kpi:last-child:nth-child(odd){grid-column:1/-1}.nav a{padding:9px 12px;font-size:14px}}
@@ -854,7 +856,7 @@ function vHome(T){
  const b30=moms.filter(a=>{const r=repro(a);return r.due&&diff(r.due,TODAY)<=30&&diff(r.due,TODAY)>=-15});
  const late=T.filter(t=>t.d<TODAY&&!t.info).length;
  const bkOld=!CLOUD()&&!CFG.demo&&(!CFG.lastBk||diff(TODAY,CFG.lastBk)>7);
- let h=demoBar()+planBanner()+(bkOld?`<div class="demo"><b>نسخة احتياطية</b><span>${CFG.lastBk?'آخر نسخة من '+diff(TODAY,CFG.lastBk)+' يوم':'لسه ما عملتش نسخة احتياطية'}. البيانات محفوظة على الموبايل بس، فلو ضاع أو اتمسح التطبيق هتضيع معاه.</span><button class="btn sm pri" data-do="copyBk">اعمل نسخة دلوقتي</button></div>`:'')+`<div class="kpis"><div class="kpi"><b>${act.length}</b>رأس في القطيع</div><div class="kpi"><b>${moms.length}</b>أم</div><div class="kpi"><b>${preg.length}</b>عِشار مؤكد</div><div class="kpi"><b>${b30.length}</b>ولادة خلال 30 يوم</div><div class="kpi ${late?'alert':''}"><b>${late}</b>مهمة متأخرة</div></div><div class="sps">`;
+ let h=demoBar()+planBanner()+(bkOld?`<div class="demo"><b>نسخة احتياطية</b><span>${CFG.lastBk?'آخر نسخة من '+diff(TODAY,CFG.lastBk)+' يوم':'لسه ما عملتش نسخة احتياطية'}. البيانات محفوظة على الموبايل بس، فلو ضاع أو اتمسح التطبيق هتضيع معاه.</span><button class="btn sm pri" data-do="copyBk">اعمل نسخة دلوقتي</button></div>`:'')+`<div class="kpis"><a class="kpi go" href="#herd" data-go="herd"><b>${act.length}</b>رأس في القطيع</a><a class="kpi go" href="#mothers" data-go="moms"><b>${moms.length}</b>أم</a><a class="kpi go" href="#mothers" data-go="preg"><b>${preg.length}</b>عِشار مؤكد</a><a class="kpi go" href="#mothers" data-go="due30"><b>${b30.length}</b>ولادة خلال 30 يوم</a><a class="kpi go ${late?'alert':''}" href="#tasks" data-go="late"><b>${late}</b>مهمة متأخرة</a></div><div class="sps">`;
  for(const k of SPK){const g=SP[k],L=act.filter(a=>a.sp===k),m=L.filter(a=>a.sex==='f'&&mature(a)).length,ml=L.filter(a=>a.sex==='m'&&mature(a)).length,y=L.length-m-ml,p=L.filter(a=>a.sex==='f'&&mature(a)&&repro(a).s==='preg').length,t=L.length||1;
   h+=`<a class="sp ${L.length?'':'zero'}" style="--sc:${g.c};color:inherit;text-decoration:none" href="#herd" data-spf="${k}"><div class="row"><h3>${g.n}</h3><b>${L.length}</b></div><div class="bar"><i style="width:${m/t*100}%;background:${g.c}"></i><i style="width:${ml/t*100}%;background:var(--ink)"></i><i style="width:${y/t*100}%;background:var(--young)"></i></div><div class="leg"><span><i style="background:${g.c}"></i>أمهات ${m}</span><span><i style="background:var(--ink)"></i>ذكور ${ml}</span><span><i style="background:var(--young)"></i>صغار ${y}</span><span>عِشار ${p}</span></div></a>`}
  h+=`</div><div class="grid2"><div class="panel"><div class="ph"><h2>المتأخر وما يلزم اليوم</h2><span class="grow"></span><a href="#tasks" class="btn sm">كل المواعيد</a></div>${taskList(T.filter(t=>t.d<=add(TODAY,3)),8)}</div><div class="panel"><div class="ph"><h2>الولادات القادمة</h2></div>`;
@@ -882,15 +884,17 @@ function vHerd(){
  if(focusQ){const i=$('#hq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 
-let MF='';
+let MF='',MS='';const MSN={preg:'العِشار المؤكد',mated:'الملقّحة',open:'الفارغة',due30:'ولادة خلال 30 يوم'};
 function vMothers(){
  const el=$('#v-mothers');
- let L=active().filter(a=>a.sex==='f'&&mature(a)&&(!MF||a.sp===MF)).map(a=>{const r=repro(a);const kids=ST.animals.filter(k=>k.mid===a.id).length;const b=r.births;let iv=null;if(b.length>1){let s=0;for(let i=1;i<b.length;i++)s+=diff(b[i].d,b[i-1].d);iv=Math.round(s/(b.length-1))}return{a,r,kids,iv}});
+ let L0=active().filter(a=>a.sex==='f'&&mature(a)&&(!MF||a.sp===MF)).map(a=>{const r=repro(a);const kids=ST.animals.filter(k=>k.mid===a.id).length;const b=r.births;let iv=null;if(b.length>1){let s=0;for(let i=1;i<b.length;i++)s+=diff(b[i].d,b[i-1].d);iv=Math.round(s/(b.length-1))}return{a,r,kids,iv}});
+ const c={preg:0,mated:0,open:0};L0.forEach(x=>c[x.r.s]++);
+ const L=L0.filter(({r})=>!MS||(MS==='due30'?r.due&&diff(r.due,TODAY)<=30&&diff(r.due,TODAY)>=-15:r.s===MS));
  const ord={preg:0,mated:1,open:2};L.sort((x,y)=>ord[x.r.s]-ord[y.r.s]||String(x.r.due||'9').localeCompare(String(y.r.due||'9')));
- const c={preg:0,mated:0,open:0};L.forEach(x=>c[x.r.s]++);
- el.innerHTML=demoBar()+`<div class="kpis"><div class="kpi"><b>${L.length}</b>أم</div><div class="kpi"><b>${c.preg}</b>عِشار مؤكد</div><div class="kpi"><b>${c.mated}</b>ملقّحة تنتظر التشخيص</div><div class="kpi"><b>${c.open}</b>فارغة</div></div>
+ const kb=(v,n,t)=>`<button class="kpi go" data-ms="${v}" aria-pressed="${MS===v}"><b>${n}</b>${t}</button>`;
+ el.innerHTML=demoBar()+`<div class="kpis">${kb('',L0.length,'أم')}${kb('preg',c.preg,'عِشار مؤكد')}${kb('mated',c.mated,'ملقّحة تنتظر التشخيص')}${kb('open',c.open,'فارغة')}</div>
  <div class="panel"><div class="ph"><h2>الأمهات والتناسل</h2><span class="grow"></span><button class="btn" data-do="mate">تسجيل تلقيح</button><button class="btn" data-do="preg">تشخيص حمل</button><button class="btn pri" data-do="birth">تسجيل ولادة</button></div>
- <div class="filters"><button class="chip" data-mf="" aria-pressed="${!MF}">كل الأنواع</button>${SPK.map(k=>`<button class="chip" data-mf="${k}" aria-pressed="${MF===k}">${SP[k].n}</button>`).join('')}</div>
+ ${MS?`<div class="demo"><b>${MSN[MS]}</b><span>${L.length} من ${L0.length} أم</span><button class="btn sm" data-ms="">عرض كل الأمهات</button></div>`:''}<div class="filters"><button class="chip" data-mf="" aria-pressed="${!MF}">كل الأنواع</button>${SPK.map(k=>`<button class="chip" data-mf="${k}" aria-pressed="${MF===k}">${SP[k].n}</button>`).join('')}</div>
  ${L.length?`<table class="stack"><thead><tr><th>الأم</th><th>الحالة</th><th>آخر تلقيح</th><th>الولادة المتوقعة</th><th>عدد الولادات</th><th>المواليد</th><th>آخر ولادة</th><th>أيام مفتوحة</th><th>متوسط الفترة بين الولادات</th><th></th></tr></thead><tbody>${L.map(({a,r,kids,iv})=>`<tr class="click" data-pf="${esc(a.id)}"><td><span class="who">${thumb(a)}${tagH(a)} ${esc(kind(a))}</span></td><td><span class="badge ${RS[r.s][1]}">${RS[r.s][0]}</span></td><td>${r.mate?fmt(r.mate.d):'—'}</td><td>${r.due?fmt(r.due)+` <span class="mute small">(${diff(r.due,TODAY)>=0?'بعد '+diff(r.due,TODAY)+' يوم':'فات '+(-diff(r.due,TODAY))+' يوم'})</span>`:'—'}</td><td class="num">${r.births.length}</td><td class="num">${kids}</td><td>${r.lastBirth?fmt(r.lastBirth.d):'—'}</td><td class="num">${r.s==='open'&&r.lastBirth?diff(TODAY,r.lastBirth.d)+' يوم':'—'}</td><td class="num">${iv?iv+' يوم':'—'}</td><td><button class="btn sm" data-pa="tree" data-aid="${esc(a.id)}">شجرة العيلة</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute">لا توجد أمهات مسجلة.</p>'}
  <p class="mute small">مدة الحمل المستخدمة: ${SPK.map(k=>SP[k].n+' '+gest(k)+' يوم').join(' · ')} — تقدر تعدّلها من الإعدادات.</p></div>`;
 }
@@ -1260,6 +1264,9 @@ document.addEventListener('click',async e=>{
   if(d.spf){HF={...HF,sp:d.spf};}
  if(d.hf!=null){HF[d.hf]=d.v;return render()}
  if(d.mf!=null){MF=d.mf;return render()}
+ if(d.ms!=null){MS=d.ms;return render()}
+ if(d.go){if(d.go==='herd')HF={sp:'',cat:'',st:'active',q:''};else if(d.go!=='late'){MS=({moms:'',preg:'preg',due30:'due30'})[d.go];MF=''}
+  if(location.hash===t.getAttribute('href')){e.preventDefault();render()}setTimeout(()=>{window.scrollTo(0,0);if(d.go==='late'){const g=document.querySelector('#v-tasks .late');if(g)g.scrollIntoView({block:'start'})}},50);return}
  if(d.ff!=null){FF[d.ff]=d.v;return render()}
  if(d.sub){return subDlg(d.sub,d.per)}
  if(d.fa){const id=d.id;if(d.fa!=='open')closeD();return({open:()=>fatDetail(id),w:()=>formFatW(id),x:()=>formFatX(id),sale:()=>formFatSale(id),edit:()=>formFat(id),del:()=>delFat(id)})[d.fa]()}
