@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "2.4",
-  "notes": "مسح الحساب من الإعدادات، وتحسينات لنسخة جوجل بلاي",
+  "versionCode": 12,
+  "versionName": "2.5",
+  "notes": "مربعات الرئيسية بقت اختصارات: دوس على أي رقم يفتحلك القائمة بتاعته",
   "apk": "https://raw.githubusercontent.com/abdullahweoryx-ctrl/daftar-almazraa/main/daftar.apk"
 }
