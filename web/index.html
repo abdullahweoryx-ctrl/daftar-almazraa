@@ -117,6 +117,7 @@ button.kpi.go[aria-pressed=true]{outline:2px solid var(--soil);outline-offset:-2
 .badge{display:inline-block;border-radius:99px;padding:0 10px;font-size:13px;font-weight:600;white-space:nowrap;background:var(--card)}
 .b-preg{background:light-dark(#e3f3e9,#173524);color:var(--ok)}
 .b-mated{background:light-dark(#e7eff7,#1a2a3a);color:var(--blue)}
+.b-lact{background:light-dark(#e6eefb,#172a45);color:light-dark(#2456a6,#8fb4ee)}
 .b-open{background:light-dark(#fbefdc,#3a2a12);color:var(--warn)}
 .b-red{background:light-dark(#fbe3df,#3d1712);color:var(--red)}
 .empty{text-align:center;padding:36px 12px}
@@ -139,7 +140,7 @@ th{text-align:start;font-weight:600;color:var(--mute);font-size:13px;padding:8px
 td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 td.num,th.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--card)}
-@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:10.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:10em;margin-inline-start:-10.5em;color:var(--mute);font-size:13px;white-space:normal;line-height:1.35}.stack td:empty{display:none}}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .chip{border:1.5px solid var(--line);border-radius:99px;padding:6px 14px;min-height:40px;background:var(--bg);cursor:pointer;font-weight:600;font-size:14px}
 .chip[aria-pressed=true]{background:var(--soil);color:#fff;border-color:var(--soil)}
@@ -711,9 +712,12 @@ function repro(a){
   else if(e.t==='birth'){lastBirth=e;s='open';mate=null;end=null}
   else if(e.t==='abort'){s='open';mate=null;end=e}
  }
- return {s,mate,end,lastBirth,anyMate,due:mate?add(mate.d,gest(a.sp)):null,births:ev.filter(e=>e.t==='birth')};
+ let lactTo=null;
+ if(s==='open'&&lastBirth&&!end){const kids=(lastBirth.kids||[]).map(byId).filter(Boolean);const allW=kids.length&&kids.every(k=>!isAct(k)||weaned(k));
+  lactTo=add(lastBirth.d,LACT);if(!allW&&diff(TODAY,lastBirth.d)<LACT)s='lact';else lactTo=null}
+ return {s,mate,end,lastBirth,anyMate,lactTo,due:mate?add(mate.d,gest(a.sp)):null,births:ev.filter(e=>e.t==='birth')};
 }
-const RS={preg:['عِشار','b-preg'],mated:['ملقّحة — في الانتظار','b-mated'],open:['فارغة','b-open']};
+const LACT=100;const RS={preg:['عِشار','b-preg'],mated:['ملقّحة — في الانتظار','b-mated'],lact:['والدة','b-lact'],open:['فارغة','b-open']};
 function withdrawal(a){let u=null;for(const e of ST.events)if(e.aid===a.id&&e.t==='treat'&&+e.wd>0){const x=add(e.d,+e.wd);if(x>=TODAY&&(!u||x>u))u=x}return u}
 function badges(a){let h='';if(!isAct(a))return `<span class="badge b-red">${esc({sold:'مباع',dead:'نافق',culled:'مستبعد/مذبوح'}[a.st]||a.st)}</span>`;
  if(a.sex==='f'&&mature(a)){const r=repro(a);h+=`<span class="badge ${RS[r.s][1]}">${RS[r.s][0]}</span> `}
@@ -734,7 +738,7 @@ function tasks(){
     push('pen:'+r.mate.id,add(r.due,-30),`جهّز مكان الولادة — باقي شهر على ولادة ${g.f} ${tg}`,a.id,'done',1);
     push('near:'+r.mate.id,add(r.due,-5),`الولادة قربت (خلال 5 أيام) — راقب ${g.f} ${tg}`,a.id,'done',1);
     push('birth:'+r.mate.id,r.due,`ولادة متوقعة — ${g.f} ${tg}`,a.id,'birth')}
-   if(r.s==='open'){
+   if(r.s==='open'||r.s==='lact'){
     if(r.end)push('re:'+r.end.id,r.end.d,`أعد التلقيح (${ET[r.end.t]} ${r.end.t==='preg'?'سلبي':''}) — ${g.f} ${tg}`,a.id,'mate');
     else if(r.lastBirth){
      if(LINKW(a.sp)){const kids=(r.lastBirth.kids||[]).map(byId).filter(k=>k&&isAct(k));
@@ -884,18 +888,18 @@ function vHerd(){
  if(focusQ){const i=$('#hq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 
-let MF='',MS='';const MSN={preg:'العِشار المؤكد',mated:'الملقّحة',open:'الفارغة',due30:'ولادة خلال 30 يوم'};
+let MF='',MS='';const MSN={preg:'العِشار المؤكد',mated:'الملقّحة',lact:'الوالدة (قبل الفطام)',open:'الفارغة',due30:'ولادة خلال 30 يوم'};
 function vMothers(){
  const el=$('#v-mothers');
  let L0=active().filter(a=>a.sex==='f'&&mature(a)&&(!MF||a.sp===MF)).map(a=>{const r=repro(a);const kids=ST.animals.filter(k=>k.mid===a.id).length;const b=r.births;let iv=null;if(b.length>1){let s=0;for(let i=1;i<b.length;i++)s+=diff(b[i].d,b[i-1].d);iv=Math.round(s/(b.length-1))}return{a,r,kids,iv}});
- const c={preg:0,mated:0,open:0};L0.forEach(x=>c[x.r.s]++);
+ const c={preg:0,mated:0,lact:0,open:0};L0.forEach(x=>c[x.r.s]++);
  const L=L0.filter(({r})=>!MS||(MS==='due30'?r.due&&diff(r.due,TODAY)<=30&&diff(r.due,TODAY)>=-15:r.s===MS));
- const ord={preg:0,mated:1,open:2};L.sort((x,y)=>ord[x.r.s]-ord[y.r.s]||String(x.r.due||'9').localeCompare(String(y.r.due||'9')));
+ const ord={preg:0,mated:1,lact:2,open:3};L.sort((x,y)=>ord[x.r.s]-ord[y.r.s]||String(x.r.due||'9').localeCompare(String(y.r.due||'9')));
  const kb=(v,n,t)=>`<button class="kpi go" data-ms="${v}" aria-pressed="${MS===v}"><b>${n}</b>${t}</button>`;
- el.innerHTML=demoBar()+`<div class="kpis">${kb('',L0.length,'أم')}${kb('preg',c.preg,'عِشار مؤكد')}${kb('mated',c.mated,'ملقّحة تنتظر التشخيص')}${kb('open',c.open,'فارغة')}</div>
+ el.innerHTML=demoBar()+`<div class="kpis">${kb('',L0.length,'أم')}${kb('preg',c.preg,'عِشار مؤكد')}${kb('mated',c.mated,'ملقّحة تنتظر التشخيص')}${kb('lact',c.lact,'والدة')}${kb('open',c.open,'فارغة')}</div>
  <div class="panel"><div class="ph"><h2>الأمهات والتناسل</h2><span class="grow"></span><button class="btn" data-do="mate">تسجيل تلقيح</button><button class="btn" data-do="preg">تشخيص حمل</button><button class="btn pri" data-do="birth">تسجيل ولادة</button></div>
  ${MS?`<div class="demo"><b>${MSN[MS]}</b><span>${L.length} من ${L0.length} أم</span><button class="btn sm" data-ms="">عرض كل الأمهات</button></div>`:''}<div class="filters"><button class="chip" data-mf="" aria-pressed="${!MF}">كل الأنواع</button>${SPK.map(k=>`<button class="chip" data-mf="${k}" aria-pressed="${MF===k}">${SP[k].n}</button>`).join('')}</div>
- ${L.length?`<table class="stack"><thead><tr><th>الأم</th><th>الحالة</th><th>آخر تلقيح</th><th>الولادة المتوقعة</th><th>عدد الولادات</th><th>المواليد</th><th>آخر ولادة</th><th>أيام مفتوحة</th><th>متوسط الفترة بين الولادات</th><th></th></tr></thead><tbody>${L.map(({a,r,kids,iv})=>`<tr class="click" data-pf="${esc(a.id)}"><td><span class="who">${thumb(a)}${tagH(a)} ${esc(kind(a))}</span></td><td><span class="badge ${RS[r.s][1]}">${RS[r.s][0]}</span></td><td>${r.mate?fmt(r.mate.d):'—'}</td><td>${r.due?fmt(r.due)+` <span class="mute small">(${diff(r.due,TODAY)>=0?'بعد '+diff(r.due,TODAY)+' يوم':'فات '+(-diff(r.due,TODAY))+' يوم'})</span>`:'—'}</td><td class="num">${r.births.length}</td><td class="num">${kids}</td><td>${r.lastBirth?fmt(r.lastBirth.d):'—'}</td><td class="num">${r.s==='open'&&r.lastBirth?diff(TODAY,r.lastBirth.d)+' يوم':'—'}</td><td class="num">${iv?iv+' يوم':'—'}</td><td><button class="btn sm" data-pa="tree" data-aid="${esc(a.id)}">شجرة العيلة</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute">لا توجد أمهات مسجلة.</p>'}
+ ${L.length?`<table class="stack"><thead><tr><th>الأم</th><th>الحالة</th><th>آخر تلقيح</th><th>الولادة المتوقعة</th><th>عدد الولادات</th><th>المواليد</th><th>آخر ولادة</th><th>أيام مفتوحة</th><th>متوسط الفترة بين الولادات</th><th></th></tr></thead><tbody>${L.map(({a,r,kids,iv})=>`<tr class="click" data-pf="${esc(a.id)}"><td><span class="who">${thumb(a)}${tagH(a)} ${esc(kind(a))}</span></td><td><span class="badge ${RS[r.s][1]}">${RS[r.s][0]}</span></td><td>${r.mate?fmt(r.mate.d):'—'}</td><td>${r.due?fmt(r.due)+` <span class="mute small">(${diff(r.due,TODAY)>=0?'بعد '+diff(r.due,TODAY)+' يوم':'فات '+(-diff(r.due,TODAY))+' يوم'})</span>`:'—'}</td><td class="num">${r.births.length}</td><td class="num">${kids}</td><td>${r.lastBirth?fmt(r.lastBirth.d):'—'}</td><td class="num">${(r.s==='open'||r.s==='lact')&&r.lastBirth?diff(TODAY,r.lastBirth.d)+' يوم':'—'}</td><td class="num">${iv?iv+' يوم':'—'}</td><td><button class="btn sm" data-pa="tree" data-aid="${esc(a.id)}">شجرة العيلة</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute">لا توجد أمهات مسجلة.</p>'}
  <p class="mute small">مدة الحمل المستخدمة: ${SPK.map(k=>SP[k].n+' '+gest(k)+' يوم').join(' · ')} — تقدر تعدّلها من الإعدادات.</p></div>`;
 }
 
@@ -1185,7 +1189,7 @@ function motherRec(a){
  const kst=k=>!isAct(k)?({sold:'مباع',dead:'نافق',culled:'مستبعد'}[k.st]||''):(weaned(k)?'مفطوم':'رضيع');
  const sire=e=>{const m=ST.events.filter(x=>x.aid===a.id&&x.t==='mate'&&x.d<e.d&&diff(e.d,x.d)<=gest(a.sp)+30).sort(cmpD).pop();if(!m){const k=kidsOf(e).find(k=>k.sid);return k?tagH(byId(k.sid)):'—'}const s=m.sid&&byId(m.sid);return s?tagH(s):esc(m.sireTxt||'—')};
  const K=(n,l)=>`<div class="kpi"><b style="font-size:26px">${n}</b>${l}</div>`;
- return `<h3 style="margin:16px 0 8px">سجل الأم</h3><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${K(`<span class="badge ${RS[r.s][1]}" style="font-size:15px">${RS[r.s][0]}</span>`,r.due?'متوقع تولد '+fmt(r.due):'الحالة الحالية')}${K(B.length,'ولادة')}${K(alive,'مولود حي')}${K(dead,'نافق عند الولادة')}${K(tw,'ولادة توائم')}${K(iv?iv+' يوم':'—','متوسط الفترة بين الولادات')}${K(nowK,'من مواليدها موجود')}${K(sold+gone,'مباع / نافق')}</div>
+ return `<h3 style="margin:16px 0 8px">سجل الأم</h3><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${K(`<span class="badge ${RS[r.s][1]}" style="font-size:15px">${RS[r.s][0]}</span>`,r.due?'متوقع تولد '+fmt(r.due):r.lactTo?'لحد الفطام '+fmt(r.lactTo):'الحالة الحالية')}${K(B.length,'ولادة')}${K(alive,'مولود حي')}${K(dead,'نافق عند الولادة')}${K(tw,'ولادة توائم')}${K(iv?iv+' يوم':'—','متوسط الفترة بين الولادات')}${K(nowK,'من مواليدها موجود')}${K(sold+gone,'مباع / نافق')}</div>
  ${B.length?`<h3 style="margin:8px 0">سجل الولادات</h3><table class="stack"><thead><tr><th>#</th><th>التاريخ</th><th>المواليد</th><th>الأب</th><th>نوع الولادة</th><th>بعد الولادة اللي قبلها</th></tr></thead><tbody>${B.map((e,i)=>`<tr><td class="num">${i+1}</td><td>${fmt(e.d)}${e.implicit?'<br><span class="mute small">من تسجيل المواليد</span>':''}</td><td>${kidsOf(e).map(k=>`${tagH(k)} <span class="small">${k.sex==='f'?'أنثى':'ذكر'}${bw(k)?' · '+bw(k):''} · ${kst(k)}</span>`).join('<br>')||'—'}${+e.dead?`<br><span class="badge b-red">${+e.dead} نافق عند الولادة</span>`:''}</td><td>${sire(e)}</td><td>${e.ease==='hard'?'متعسرة':e.ease==='cs'?'قيصرية':e.implicit?'—':'طبيعية'}</td><td class="num">${i?diff(e.d,B[i-1].d)+' يوم':'—'}</td></tr>`).join('')}</tbody></table>`:''}`;
 }
 function familyTree(id){
