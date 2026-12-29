@@ -61,14 +61,38 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.dng{color:var(--red);border-color:currentColor}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 </style>
+<style>
+.menuBtn{width:46px;height:46px;border-radius:12px;border:0;background:color-mix(in srgb,var(--hdInk) 14%,transparent);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;position:relative;flex:none}
+.menuBtn i{display:block;width:22px;height:2.5px;border-radius:2px;background:var(--hdInk)}
+.menuBtn .dot{position:absolute;top:7px;inset-inline-end:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--hd)}
+.top .wrap{flex-wrap:nowrap}
+.top h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(22px,4vw,34px)}
+.top .grow{display:none}
+@media(max-width:520px){.top .sync{display:none}.top .btn.y{padding:8px 12px}}
+.top .nav,.nav{position:fixed;top:0;bottom:0;inset-inline-start:0;z-index:60;width:min(310px,84vw);background:var(--hd);color:var(--hdInk);display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;overflow-y:auto;overflow-x:hidden;padding:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)) 12px calc(20px + max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)));transform:translateX(105%);transition:transform .22s ease;visibility:hidden;box-shadow:0 0 40px rgba(0,0,0,.35)}
+.nav.open{transform:none;visibility:visible}
+.navOv{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.45)}
+.navHd{display:flex;align-items:center;gap:10px;padding:16px 6px 14px;margin-bottom:6px;border-bottom:1px solid color-mix(in srgb,var(--hdInk) 18%,transparent)}
+.navHd img{width:40px;height:40px;border-radius:10px}.navHd b{flex:1;font-size:19px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.navX{border:0;background:none;color:var(--hdInk);font-size:22px;width:44px;height:44px;border-radius:10px;cursor:pointer}
+.nav a{display:flex;align-items:center;gap:6px;flex:none;color:var(--hdInk);text-decoration:none;font-weight:700;padding:13px 14px;border-radius:12px;font-size:16px}
+.nav a:hover{background:color-mix(in srgb,var(--hdInk) 10%,transparent)}
+.nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.nav a .n{margin-inline-start:auto}
+.navFt{margin-top:auto;padding:14px 8px 0;font-size:13px;opacity:.8}
+body.navOpen{overflow:hidden}
+</style>
 <header class="top">
   <div class="wrap">
+    <button class="menuBtn" id="menuBtn" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i><b class="dot" id="menuDot" hidden></b></button>
     <h1 id="farmName">دفتر المزرعة</h1>
     <span class="sync" id="sync">جارٍ الفتح…</span>
     <span class="grow"></span>
     <button class="btn y" data-do="addAnimal">+ حيوان جديد</button>
   </div>
-  <nav class="wrap nav" id="nav">
+  <div class="navOv" id="navOv" hidden></div>
+  <nav class="nav" id="nav" aria-label="القائمة">
+    <div class="navHd"><img src="icon.png" alt=""><b id="navFarm">دفتر المزرعة</b><button class="navX" id="navX" type="button" aria-label="قفل القائمة">✕</button></div>
     <a href="#home">الرئيسية</a>
     <a href="#herd">القطيع</a>
     <a href="#mothers">الأمهات والتناسل</a>
@@ -83,6 +107,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     <a href="#money">الحسابات</a>
     <a href="#reports">التقارير</a>
     <a href="#settings">الإعدادات</a>
+    <div class="navFt" id="navWho"></div>
   </nav>
 </header>
 <div class="wrap"><div id="updBar" class="upd" hidden></div></div>
@@ -407,14 +432,14 @@ async function pushAll(){
  await flush()}
 
 async function pullAll(){let any=false;
- for(const col of COLS){if(col==='fin'&&ME.role!=='owner')continue;let lastSnap=null;
+ for(const col of COLS){if(col==='fin'&&ME.role!=='owner')continue;let lastSnap=null;const watch=ME.role==='owner'&&!!SY.last[col]&&(col==='events'||col==='animals');
   for(;;){const c=[],L=SY.last[col];if(L)c.push(FB.where('_u','>',new FB.Timestamp(L[0],L[1])));c.push(FB.orderBy('_u'));if(lastSnap)c.push(FB.startAfter(lastSnap));c.push(FB.limit(300));
    const snap=await FB.getDocs(FB.query(FB.collection(fdb,'farms',SY.fid,col),...c));
-   for(const d of snap.docs){if(await applyRemote(col,d.id,d.data()))any=true}
+   for(const d of snap.docs){const x=d.data();if(watch&&x._by&&x._by!==ME.uid&&!x._del&&!ST[col].some(z=>z.id===d.id&&col==='animals'))TEAMQ.push({by:x._by,t:col==='animals'?'animal':x.t});if(await applyRemote(col,d.id,x))any=true}
    if(snap.docs.length){lastSnap=snap.docs[snap.docs.length-1];const u=lastSnap.data()._u;if(u)SY.last[col]=[u.seconds,u.nanoseconds]}
    if(snap.size<300)break}}
  try{await idbPut('kv','sync',SY.last)}catch(_){}
- if(any)render()}
+ if(any)render();teamToast()}
 
 async function applyRemote(col,id,data){
  if(OB.has(col+'|'+id))return false;const del=!!data._del,o={...data};delete o._u;delete o._by;delete o._del;
@@ -430,7 +455,7 @@ function watchFarm(){if(SY.unsub)SY.unsub();
  SY.unsub=FB.onSnapshot(D('farms',SY.fid),s=>{if(!s.exists()){if(!s.metadata||!s.metadata.fromCache){toast('المزرعة دي اتمسحت');logout(true)}return}FARM=s.data();
   if(!FARM.members||!FARM.members[ME.uid]){toast('حسابك اتشال من المزرعة دي');logout(true);return}
   ME={...ME,role:FARM.members[ME.uid],farmName:FARM.name,plan:FARM.plan||'free',planUntil:FARM.planUntil||null};saveMe(ME);
-  if(SY.remoteRev!==FARM.rev){SY.remoteRev=FARM.rev??0;schedSync(800)}render()},
+  if(SY.remoteRev!==FARM.rev){SY.remoteRev=FARM.rev??0;schedSync(800)}render();if(!watchFarm.w){watchFarm.w=1;teamWatch()}},
   e=>{console.warn(e)})}
 
 async function loadAppCfg(){try{const s=await FB.getDoc(D('config','app'));if(s.exists()){APPCFG=s.data();localStorage.setItem('daftar-appcfg',JSON.stringify(APPCFG))}}catch(_){try{APPCFG=JSON.parse(localStorage.getItem('daftar-appcfg')||'{}')}catch(_){}}}
@@ -500,7 +525,7 @@ async function afterLogin(user,p){
 async function logout(silent){
  if(!silent&&OB.size&&!await ask('تسجيل خروج؟',`<p>فيه ${OB.size} تعديل لسه ما اترفعش. لو خرجت دلوقتي هيفضلوا على الموبايل ويترفعوا لما تدخل تاني بنفس الحساب.</p>`,'خروج'))return;
  if(!silent&&!OB.size&&!await ask('تسجيل خروج؟','<p>هتحتاج رقم الموبايل والباسورد عشان تدخل تاني.</p>','خروج'))return;
- if(SY.unsub)SY.unsub();SY.unsub=null;SY.fid=null;try{await FB.signOut(fbAuth)}catch(_){}
+ if(SY.unsub)SY.unsub();SY.unsub=null;SY.fid=null;try{NA&&NA.watchOff&&NA.watchOff()}catch(_){}try{await FB.signOut(fbAuth)}catch(_){}
  ME=null;saveMe(null);for(const k of Object.keys(ST))ST[k]=[];render();showAuth('login')}
 
 /* نقل بيانات الموبايل القديمة للحساب */
@@ -859,7 +884,7 @@ function route(){if(location.hash==='#inbox'){loadInbox(true);loadTickets(true)}
 let rq=0;function render(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;draw()})}
 function draw(){
  applyTheme();if(VIEW==='money'&&!isOwnerMe()){location.hash='#home';return}if(VIEW==='market'&&(!CLOUD()||APPCFG.market===false)){location.hash='#home';return}
- $('a[href="#money"]').hidden=!isOwnerMe();$('#navInbox').hidden=!CLOUD();$('#navStore').hidden=!CLOUD()||APPCFG.store===false;$('#navMarket').hidden=!CLOUD()||APPCFG.market===false;{const m=mkUnread();$('#nMarket').hidden=!m;$('#nMarket').textContent=m}{const n=CLOUD()?unreadCount():0;$('#nInbox').hidden=!n;$('#nInbox').textContent=n}
+ $('a[href="#money"]').hidden=!isOwnerMe();$('#navInbox').hidden=!CLOUD();$('#navStore').hidden=!CLOUD()||APPCFG.store===false;$('#navMarket').hidden=!CLOUD()||APPCFG.market===false;{const m=mkUnread();$('#nMarket').hidden=!m;$('#nMarket').textContent=m}menuDot();{const n=CLOUD()?unreadCount():0;$('#nInbox').hidden=!n;$('#nInbox').textContent=n}
  const T=tasks();schedNotif(T);const fl=ST.feed.filter(f=>feedStat(f).low).length;$('#nFeed').hidden=!fl;$('#nFeed').textContent=fl;const urgent=T.filter(t=>t.d<=TODAY&&!t.info).length;
  $('#nTasks').hidden=!urgent;$('#nTasks').textContent=urgent;
  $('#farmName').textContent=CFG.farm||'دفتر المزرعة';document.title=(CFG.farm||'دفتر المزرعة');
@@ -1033,7 +1058,7 @@ function vSettings(){
  <div class="dacts"><button class="btn pri" data-do="saveSet">حفظ</button></div></div>
  <div class="panel"><div class="ph"><h2>لون التطبيق</h2></div><div class="filters">${Object.entries(THEMES).map(([k,t])=>`<button class="chip sw" data-thm="${k}" aria-pressed="${(CFG.theme||'green')===k}" style="--c:${t[1]}"><i></i>${t[0]}</button>`).join('')}</div></div>
  <div class="panel"><div class="ph"><h2>برنامج التحصين</h2><span class="grow"></span><button class="btn" data-do="addVx">+ تحصين</button></div><table class="stack"><thead><tr><th>الاسم</th><th>الأنواع</th><th>يتكرر كل (يوم)</th><th></th></tr></thead><tbody>${(CFG.vacc||[]).map((v,i)=>`<tr><td><input data-vn="${i}" value="${esc(v.name)}"></td><td>${SPK.map(k=>`<label class="small" style="white-space:nowrap;margin-inline-end:8px"><input type="checkbox" data-vs="${i}" value="${k}" ${v.sp.includes(k)?'checked':''} style="width:auto;min-height:0"> ${SP[k].n}</label>`).join('')}</td><td style="width:120px"><input type="number" min="1" data-ve="${i}" value="${esc(v.every)}"></td><td><button class="btn sm dng" data-delvx="${i}">حذف</button></td></tr>`).join('')}</tbody></table><div class="dacts"><button class="btn pri" data-do="saveVx">حفظ البرنامج</button></div></div>
- <div class="panel"><div class="ph"><h2>التنبيهات</h2></div><div class="form">${F('إشعارات المواعيد',`<select id="sN">${opt([['on','شغّالة'],['off','مقفولة']],CFG.notif===false?'off':'on')}</select>`)}${F('ساعة الإشعار كل يوم',`<select id="sH">${opt([5,6,7,8,9,10,12,14,16,18,20].map(h=>[String(h),(h>12?h-12:h)+(h<12?' صباحاً':h===12?' ظهراً':' مساءً')]),String(CFG.nHour||8))}</select>`)}</div><p class="mute small">الموبايل هيبعت إشعار في الساعة دي في كل يوم فيه مواعيد (ولادة، تلقيح، تحصين، فطام، علف…).</p><div class="dacts"><button class="btn pri" data-do="saveN">حفظ</button></div></div>
+ <div class="panel"><div class="ph"><h2>التنبيهات</h2></div><div class="form">${F('إشعارات المواعيد',`<select id="sN">${opt([['on','شغّالة'],['off','مقفولة']],CFG.notif===false?'off':'on')}</select>`)}${F('ساعة الإشعار كل يوم',`<select id="sH">${opt([5,6,7,8,9,10,12,14,16,18,20].map(h=>[String(h),(h>12?h-12:h)+(h<12?' صباحاً':h===12?' ظهراً':' مساءً')]),String(CFG.nHour||8))}</select>`)}${CLOUD()&&ME&&ME.role==='owner'?F('إشعار لما العامل يسجّل',`<select id="sTN">${opt([['on','شغّال'],['off','مقفول']],localStorage.getItem('daftar-teamN')==='off'?'off':'on')}</select>`):''}</div><p class="mute small">الموبايل هيبعت إشعار في الساعة دي في كل يوم فيه مواعيد (ولادة، تلقيح، تحصين، فطام، علف…).</p><div class="dacts"><button class="btn pri" data-do="saveN">حفظ</button></div></div>
  <div class="panel"><div class="ph"><h2>نسخة احتياطية</h2></div><p class="mute small">${CLOUD()?'بياناتك متخزنة أونلاين على حسابك وعلى الموبايل كمان. النسخة الاحتياطية زيادة أمان.':'كل البيانات والصور محفوظة على الموبايل ده بس.'} اعمل نسخة كل أسبوع واحفظها على Google Drive أو ابعتها لنفسك على واتساب، وتقدر ترجّعها على أي موبايل تاني.${CFG.lastBk?' آخر نسخة: '+fmt(CFG.lastBk)+'.':''}</p><div class="dacts"><button class="btn pri" data-do="copyBk">اعمل نسخة احتياطية</button>${isOwnerMe()?'<label class="btn filebtn">استرجاع من ملف<input type="file" id="bkFile"></label>':''}<span class="grow"></span>${CLOUD()?'':'<button class="btn" data-do="demo">تحميل بيانات تجريبية</button>'}${isOwnerMe()?'<button class="btn dng" data-do="wipe">'+(CLOUD()?'مسح كل بيانات المزرعة':'مسح كل البيانات')+'</button>':''}</div></div>
  <p class="mute small">دفتر المزرعة — الإصدار ${esc(NA?NA.version():'1.0')}${PLAY?'':' <button class="btn sm" data-do="chkUpd">تحقق من التحديثات</button>'} · ${CLOUD()?'بياناتك متخزنة على حسابك أونلاين وبتشتغل من غير نت وتتزامن لما النت يرجع.':'البيانات محفوظة على الموبايل ده بس.'} <a href="https://abdullahweoryx-ctrl.github.io/daftar-almazraa/privacy.html">سياسة الخصوصية</a></p>
  ${CLOUD()?'<div class="panel"><div class="ph"><h2>مسح الحساب</h2></div><p class="mute small">تقدر تمسح حسابك وكل بياناتك من السيرفر نهائياً.</p><div class="dacts"><button class="btn dng" data-do="delAcc">مسح حسابي نهائياً</button></div></div>':''}`;
@@ -1453,6 +1478,27 @@ async function mkClick(d,t){
  if(d.rate){rateAns(d.rate);return true}
  return false}
 
+
+/* ---------- 2.8: القائمة الجانبية ---------- */
+function navOpen(on){const n=$('#nav');n.classList.toggle('open',on);$('#navOv').hidden=!on;$('#menuBtn').setAttribute('aria-expanded',String(on));document.body.classList.toggle('navOpen',on);if(on){$('#navFarm').textContent=(ME&&ME.farmName)||CFG.farm||'دفتر المزرعة';$('#navWho').textContent=CLOUD()&&ME?`${ME.name||''} · ${ME.role==='owner'?'صاحب المزرعة':'عامل'}`:'';const c=n.querySelector('[aria-current]');(c||n.querySelector('a')).focus({preventScroll:true})}}
+$('#menuBtn').onclick=()=>navOpen(true);$('#navX').onclick=()=>navOpen(false);$('#navOv').onclick=()=>navOpen(false);
+$('#nav').addEventListener('click',e=>{if(e.target.closest('a'))navOpen(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#nav').classList.contains('open'))navOpen(false)});
+function menuDot(){const any=[...document.querySelectorAll('#nav .n')].some(x=>!x.hidden&&x.closest('a')&&!x.closest('a').hidden);$('#menuDot').hidden=!any}
+
+/* ---------- 2.8: إشعار لصاحب المزرعة لما العامل يسجّل ---------- */
+let TEAMQ=[];
+function teamWatch(){try{if(!NA||!NA.watchSet)return;
+ const own=CLOUD()&&ME&&ME.role==='owner'&&FARM&&FARM.members&&Object.keys(FARM.members).length>1&&fbAuth&&fbAuth.currentUser&&fbAuth.currentUser.refreshToken&&localStorage.getItem('daftar-teamN')!=='off';
+ if(!own){NA.watchOff&&NA.watchOff();return}
+ const names={};for(const[u,i]of Object.entries(FARM.membersInfo||{}))names[u]=(i&&i.name)||'العامل';
+ NA.watchSet(JSON.stringify({rt:fbAuth.currentUser.refreshToken,fid:ME.fid,uid:ME.uid,key:FBCFG.apiKey,farm:FARM.name||'',names,since:Date.now()}))}catch(e){console.warn(e)}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')teamWatch()});
+function teamToast(){if(!TEAMQ.length)return;const by={};for(const x of TEAMQ){(by[x.by]=by[x.by]||[]).push(x.t)}TEAMQ=[];
+ const nm=u=>(FARM&&FARM.membersInfo&&FARM.membersInfo[u]&&FARM.membersInfo[u].name)||'العامل';
+ const txt=Object.entries(by).map(([u,L])=>{const c={};for(const t of L)c[t]=(c[t]||0)+1;return nm(u)+' سجّل: '+Object.entries(c).map(([t,n])=>(t==='animal'?'حيوان جديد':(ET[t]||'تسجيل'))+(n>1?' ×'+n:'')).join('، ')}).join(' — ');
+ toast(txt)}
+
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
  const t=e.target.closest('button,a,[data-lst]');if(!t)return;const d=t.dataset;
@@ -1507,7 +1553,7 @@ document.addEventListener('click',async e=>{
   copyBk:exportBk,
   doUpd:()=>{if(updBusy||!UPI)return;updBusy=true;drawUpd('<span>جارٍ تنزيل التحديث…</span>');NA.installUpdate(UPI.apk)},
   chkUpd:()=>checkUpd(true),
-  saveN:async()=>{CFG.notif=v('sN')!=='off';CFG.nHour=+v('sH')||8;await putCfg();toast(CFG.notif?'تم — الإشعارات الساعة '+CFG.nHour:'تم قفل الإشعارات')}};
+  saveN:async()=>{if($('#sTN')){localStorage.setItem('daftar-teamN',v('sTN'));teamWatch()}CFG.notif=v('sN')!=='off';CFG.nHour=+v('sH')||8;await putCfg();toast(CFG.notif?'تم — الإشعارات الساعة '+CFG.nHour:'تم قفل الإشعارات')}};
  if(d.do&&A[d.do]){e.preventDefault();A[d.do]()}
 });
 document.addEventListener('click',e=>{const tr=e.target.closest('tr.click,.hc');if(tr&&!e.target.closest('button'))profile(tr.dataset.pf)});
@@ -1526,7 +1572,7 @@ addEventListener('hashchange',route);
 
 route();
 (async()=>{
- window.__back=()=>{if(!$('#auth').hidden)return 'exit';if(!$('#ov2').hidden){endAsk(false);return 'ok'}if(!$('#ov').hidden){closeD();return 'ok'}if(VIEW!=='home'){location.hash='#home';return 'ok'}return 'exit'};
+ window.__back=()=>{if($('#nav').classList.contains('open')){navOpen(false);return 'ok'}if(!$('#auth').hidden)return 'exit';if(!$('#ov2').hidden){endAsk(false);return 'ok'}if(!$('#ov').hidden){closeD();return 'ok'}if(VIEW!=='home'){location.hash='#home';return 'ok'}return 'exit'};
  window.__resume=()=>{const d=ymd(new Date());if(d!==TODAY){TODAY=d;render()}checkUpd(false);if(CLOUD()){schedSync(500);if(Date.now()-(+localStorage.getItem('daftar-inbox-at')||0)>10*60e3){loadInbox(true);loadTickets(true)}if(VIEW==='market')loadMarket(true);else loadChats()}};
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
  setTimeout(()=>checkUpd(false),1500);
